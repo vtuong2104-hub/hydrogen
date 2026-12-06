@@ -96,15 +96,13 @@ h2{font-size:17px;font-weight:700}
 
 /* Preview */
 body.pvm main{max-width:none;padding:0}
-.pbody{max-width:1000px;margin:0 auto;padding:16px 16px 40px}
-.ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-.ttl{flex:1 1 150px;min-width:0;max-width:280px;height:40px;padding:0 12px;border:1px dashed #C4C4C4;border-radius:6px;background:none;color:var(--tx);font:inherit;font-size:16px;font-weight:600}
+.pbody{max-width:1000px;margin:0 auto;padding:10px 16px 40px}
+.ph{margin-top:16px}
+.ttl{flex:1 1 150px;min-width:0;width:100%;height:40px;padding:0 12px;border:1px dashed #C4C4C4;border-radius:6px;background:none;color:var(--tx);font:inherit;font-size:16px;font-weight:600}
 .ttl::placeholder{color:var(--tx2)}
 .ttl:focus{outline:none;border:1px solid var(--ac)}
 .ttl[readonly]{border-color:transparent;padding-left:0}
-.pmeta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;font-weight:600;color:var(--tx2)}
-.pmeta span:empty{display:none}
-.tools{display:flex;justify-content:flex-end;gap:8px;margin:12px 0 14px}
+.tools{display:flex;justify-content:flex-end;gap:8px;margin:0 0 12px}
 .tl{display:grid;place-items:center;width:42px;height:38px;padding:0;border:1px solid #D2D2D2;border-radius:6px;background:none;color:var(--tx);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tl:hover{background:var(--bg2)}
 .tl:active{background:#EBEBEB}
@@ -176,10 +174,6 @@ body.pvm main{max-width:none;padding:0}
   <section id="view" hidden>
     <div class="pbody">
       <div id="pinfo">
-        <div class="ph">
-          <input class="ttl" id="ttl" type="text" maxlength="120" autocomplete="off" aria-label="Tiêu đề ảnh">
-          <div class="pmeta"><span id="pdim"></span><span id="psz"></span><span id="pago"></span></div>
-        </div>
         <div class="tools">
           <button class="tl" data-a="s" data-c="" title="Sao chép link" aria-label="Sao chép link"><svg class="i"><use href="#i-link"/></svg></button>
           <button class="tl" data-a="d" data-c="" title="Sao chép link ảnh trực tiếp" aria-label="Sao chép link ảnh trực tiếp"><svg class="i"><use href="#i-cp"/></svg></button>
@@ -194,6 +188,10 @@ body.pvm main{max-width:none;padding:0}
         <p id="perr" class="mt" hidden></p>
       </div>
       <a class="ban" href="#"><strong class="bt">Chia sẻ ảnh bằng link ngắn.<br>Không cần đăng nhập.</strong><span class="bp">Tải ảnh lên →</span></a>
+        <div class="ph" id="ph">
+          <input class="ttl" id="ttl" type="text" maxlength="120" autocomplete="off" aria-label="Tiêu đề ảnh">
+          
+        </div>
     </div>
   </section>
 </main>
@@ -337,7 +335,7 @@ document.addEventListener('click', e => {
 $('#clr').onclick = () => { if (confirm('Xóa toàn bộ lịch sử trên trình duyệt này? Ảnh đã tải lên vẫn còn trên imgbb.')) { H = []; sv('pd_h', H); draw() } };
 
 /* ---- Trang xem ảnh ---- */
-const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000 | 0), u = [[60, 'giây', 1], [3600, 'phút', 60], [86400, 'giờ', 3600], [2592000, 'ngày', 86400], [31536000, 'tháng', 2592000], [1e12, 'năm', 31536000]].find(x => s < x[0]); return Math.floor(s / u[2]) + ' ' + u[1] + ' trước' };
+const IMG_EXT = /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif|tiff?|svg)$/i;
 async function dl(u, n) {
   try {
     const b = await (await fetch(u)).blob(), a = document.createElement('a');
@@ -357,8 +355,8 @@ function route() {
   if (home) return;
   const u = dec(c), h = H.find(x => x.c === c), im = $('#pimg'), st = $('#pstage'), er = $('#perr'), ti = $('#ttl');
   const fail = m => { im.hidden = true; er.hidden = false; er.textContent = m };
-  const ready = () => { st.classList.add('ok'); $('#pdim').textContent = im.naturalWidth + '×' + im.naturalHeight };
-  im.hidden = false; er.hidden = true; st.classList.remove('ok'); $('#pdim').textContent = '';
+  const ready = () => st.classList.add('ok');
+  im.hidden = false; er.hidden = true; st.classList.remove('ok');
   $('#pinfo').hidden = !u;
   if (!u) return fail('Link không hợp lệ.');
   im.onload = ready;
@@ -368,7 +366,7 @@ function route() {
   ti.value = h ? h.n : ''; ti.readOnly = !h; ti.placeholder = h ? 'Thêm tiêu đề' : 'Ảnh được chia sẻ';
   ti.onchange = () => { if (!h) return; h.n = ti.value.trim() || h.n; ti.value = h.n; sv('pd_h', H); draw(); document.title = h.n + ' – hydrogen' };
   ti.onkeydown = e => { if (e.key === 'Enter') ti.blur() };
-  $('#psz').textContent = h ? fs(h.s) : ''; $('#pago').textContent = h ? ago(h.d) : '';
+  $('#ph').hidden = !h || IMG_EXT.test(h.n) || h.n === 'Ảnh từ link';
   $('#ptrash').hidden = !h;
   document.querySelectorAll('#pinfo [data-c]').forEach(b => b.dataset.c = c);
   $('#pop').href = u;
