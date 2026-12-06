@@ -63,7 +63,7 @@ h2{font-size:17px;font-weight:700}
 .qi{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px}
 .qi img{width:40px;height:40px;border-radius:6px;object-fit:cover;background:var(--bg2);flex:none}
 .qb{flex:1;min-width:0}
-.nm{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm{font-weight:600;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
 .bar{height:4px;margin:6px 0 4px;background:var(--bd);border-radius:2px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
 .err{color:var(--err)}
@@ -87,18 +87,19 @@ h2{font-size:17px;font-weight:700}
 .lkr{display:flex;gap:8px;margin-bottom:12px}
 .upt{flex:1;width:auto;min-width:0;height:44px;font-size:16px}
 .lkr .b{flex:none;height:44px}
-.nr{display:flex;align-items:center;gap:2px}
-.nr .nm{min-width:0}
+.nr{display:flex;align-items:flex-start;gap:2px}
+.nr .nm{min-width:0;flex:1}
+.nr .pen{margin-top:-4px}
 .pen{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:none;color:var(--tx2);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pen:hover{background:var(--bg2);color:var(--tx)}
 .pen .i{width:15px;height:15px}
-.ein{height:30px;font-size:16px;padding:0 8px}
+.ein{flex:1;display:block;height:auto;min-height:30px;padding:5px 8px;font-size:16px;line-height:1.35;resize:none;overflow:hidden;overflow-wrap:anywhere}
 
 /* Preview */
 body.pvm main{max-width:none;padding:0}
 .pbody{max-width:1000px;margin:0 auto;padding:10px 16px 40px}
 .ph{margin-top:16px}
-.ttl{flex:1 1 150px;min-width:0;width:100%;height:40px;padding:0 12px;border:1px dashed #C4C4C4;border-radius:6px;background:none;color:var(--tx);font:inherit;font-size:16px;font-weight:600}
+.ttl{display:block;width:100%;min-width:0;min-height:40px;padding:9px 12px;line-height:1.4;resize:none;overflow:hidden;overflow-wrap:anywhere;border:1px dashed #C4C4C4;border-radius:6px;background:none;color:var(--tx);font:inherit;font-size:16px;font-weight:600}
 .ttl::placeholder{color:var(--tx2)}
 .ttl:focus{outline:none;border:1px solid var(--ac)}
 .ttl[readonly]{border-color:transparent;padding-left:0}
@@ -189,7 +190,7 @@ body.pvm main{max-width:none;padding:0}
       </div>
       <a class="ban" href="#"><strong class="bt">Chia sẻ ảnh bằng link ngắn.<br>Không cần đăng nhập.</strong><span class="bp">Tải ảnh lên →</span></a>
         <div class="ph" id="ph">
-          <input class="ttl" id="ttl" type="text" maxlength="120" autocomplete="off" aria-label="Tiêu đề ảnh">
+          <textarea class="ttl" id="ttl" rows="1" maxlength="120" autocomplete="off" aria-label="Tiêu đề ảnh"></textarea>
           
         </div>
     </div>
@@ -309,13 +310,16 @@ function draw() {
     <button class="b sm ic" data-a="x" data-c="${esc(h.c)}" title="Xóa khỏi lịch sử" aria-label="Xóa khỏi lịch sử">${ic('del')}</button></div></div></article>`).join('');
 }
 
+const fit = el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px' };
+addEventListener('resize', () => fit($('#ttl')));
+
 function edit(b, h) {
-  const nr = b.closest('.nr'), i = document.createElement('input');
-  i.className = 'in ein'; i.value = h.n; i.maxLength = 120; i.setAttribute('aria-label', 'Tiêu đề ảnh');
-  nr.replaceChildren(i); i.focus(); i.select();
+  const nr = b.closest('.nr'), i = document.createElement('textarea');
+  i.className = 'in ein'; i.rows = 1; i.value = h.n; i.maxLength = 120; i.setAttribute('aria-label', 'Tiêu đề ảnh');
+  nr.replaceChildren(i); i.focus(); i.select(); fit(i); i.oninput = () => fit(i);
   let done = false;
-  const fin = ok => { if (done) return; done = true; const v = i.value.trim(); if (ok && v) { h.n = v; sv('pd_h', H) } draw() };
-  i.onkeydown = e => { if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false) };
+  const fin = ok => { if (done) return; done = true; const v = i.value.replace(/\s+/g, ' ').trim(); if (ok && v) { h.n = v; sv('pd_h', H) } draw() };
+  i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fin(true) } else if (e.key === 'Escape') fin(false) };
   i.onblur = () => fin(true);
 }
 
@@ -364,9 +368,11 @@ function route() {
   im.src = u;
   if (im.complete && im.naturalWidth) ready();
   ti.value = h ? h.n : ''; ti.readOnly = !h; ti.placeholder = h ? 'Thêm tiêu đề' : 'Ảnh được chia sẻ';
-  ti.onchange = () => { if (!h) return; h.n = ti.value.trim() || h.n; ti.value = h.n; sv('pd_h', H); draw(); document.title = h.n + ' – hydrogen' };
-  ti.onkeydown = e => { if (e.key === 'Enter') ti.blur() };
+  ti.oninput = () => fit(ti);
+  ti.onchange = () => { if (!h) return; h.n = ti.value.replace(/\s+/g, ' ').trim() || h.n; ti.value = h.n; fit(ti); sv('pd_h', H); draw(); document.title = h.n + ' – hydrogen' };
+  ti.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ti.blur() } };
   $('#ph').hidden = !h || IMG_EXT.test(h.n) || h.n === 'Ảnh từ link';
+  fit(ti);
   $('#ptrash').hidden = !h;
   document.querySelectorAll('#pinfo [data-c]').forEach(b => b.dataset.c = c);
   $('#pop').href = u;
