@@ -84,7 +84,9 @@ h2{font-size:17px;font-weight:700}
 .empty{padding:32px 16px;text-align:center;color:var(--tx2);background:var(--bg2);border-radius:12px}
 
 /* Tiêu đề khi tải lên, sửa tiêu đề trong lịch sử */
-.upt{height:44px;margin-bottom:12px;font-size:16px}
+.lkr{display:flex;gap:8px;margin-bottom:12px}
+.upt{flex:1;width:auto;min-width:0;height:44px;font-size:16px}
+.lkr .b{flex:none;height:44px}
 .nr{display:flex;align-items:center;gap:2px}
 .nr .nm{min-width:0}
 .pen{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:none;color:var(--tx2);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -148,7 +150,7 @@ body.pvm main{max-width:none;padding:0}
   <section id="home">
     <h1>Chia sẻ ảnh bằng một link ngắn</h1>
     <p class="sub">Tải ảnh lên, sao chép link và gửi cho bất kỳ ai. Không cần đăng nhập.</p>
-    <input class="in upt" id="upt" type="text" maxlength="120" autocomplete="off" placeholder="Tiêu đề ảnh (không bắt buộc)" aria-label="Tiêu đề ảnh">
+    <div class="lkr"><input class="in upt" id="upt" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Dán link ảnh hoặc ảnh đã sao chép" aria-label="Dán link ảnh để tải lên"><button class="b pri" id="upg" type="button">Tải lên</button></div>
 
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn ảnh để tải lên">
       <span class="dt"><strong>Kéo thả hoặc dán ảnh vào đây</strong><span class="mt">JPG, PNG, GIF, WebP, tối đa 32 MB mỗi ảnh</span></span>
@@ -257,17 +259,28 @@ function up(f, onp) {
 }
 
 function add(files) {
-  const l = [...files].filter(f => {
+  [...files].filter(f => {
     if (!f.type.startsWith('image/')) { toast(f.name + ' không phải file ảnh'); return false }
     if (f.size > 32 * 1048576) { toast(f.name + ' vượt quá 32 MB'); return false }
     return true;
-  }), t = $('#upt').value.trim();
-  if (l.length) $('#upt').value = '';
-  l.forEach((f, i) => run(f, t && (l.length > 1 ? t + ' ' + (i + 1) : t)));
+  }).forEach(f => run(f));
+}
+
+async function addUrl(raw) {
+  let u; try { u = new URL(raw.trim()) } catch {}
+  if (!u || !/^https?:$/.test(u.protocol)) return toast('Link ảnh không hợp lệ');
+  $('#upt').value = '';
+  const name = (() => { try { return decodeURIComponent(u.pathname.split('/').pop()) } catch { return '' } })() || 'Ảnh từ link';
+  try {
+    const r = await fetch(u.href), b = await r.blob();
+    if (!r.ok || !b.type.startsWith('image/')) throw 0;
+    if (b.size > 32 * 1048576) return toast(name + ' vượt quá 32 MB');
+    run(new File([b], name, { type: b.type }));
+  } catch { run(u.href, name) }
 }
 
 async function run(f, title) {
-  const u = URL.createObjectURL(f), name = title || f.name || 'Ảnh dán.png';
+  const u = typeof f === 'string' ? f : URL.createObjectURL(f), name = title || f.name || 'Ảnh dán.png';
   const el = document.createElement('div'); el.className = 'qi';
   el.innerHTML = `<img src="${u}" alt=""><div class="qb"><div class="nm">${esc(name)}</div><div class="bar"><i></i></div><div class="mt">Đang tải lên 0%</div></div><button class="b sm ic" hidden aria-label="Đóng">${ic('x')}</button>`;
   $('#q').prepend(el);
@@ -278,7 +291,7 @@ async function run(f, title) {
     const d = await up(f, p => { bar.style.width = p + '%'; st.textContent = 'Đang tải lên ' + p + '%' });
     const url = d.image?.url || d.url, c = enc(url);
     if (!c) throw new Error('Không tạo được link ngắn từ phản hồi của imgbb');
-    H.unshift({ c, n: name, s: Number(d.size) || f.size, d: Date.now(), t: d.thumb?.url || d.medium?.url || url, v: d.url_viewer || '' });
+    H.unshift({ c, n: name, s: Number(d.size) || f.size || 0, d: Date.now(), t: d.thumb?.url || d.medium?.url || url, v: d.url_viewer || '' });
     sv('pd_h', H); draw(); done();
     navigator.clipboard.writeText(lk(c)).then(() => toast('Đã tải lên và sao chép link'), () => toast('Đã tải lên. Bấm Sao chép link để lấy link'));
   } catch (e) {
@@ -373,6 +386,14 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove
 addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); if (!$('#home').hidden && e.dataTransfer?.files.length) add(e.dataTransfer.files) });
 document.addEventListener('paste', e => { const fl = [...(e.clipboardData?.files || [])]; if (fl.length && !$('#home').hidden) add(fl) });
 $('#exp').onchange = e => { S.exp = e.target.value; sv('pd_s', S) };
+const upt = $('#upt');
+upt.onpaste = e => {
+  if (e.clipboardData?.files.length) return e.preventDefault();
+  const t = (e.clipboardData?.getData('text') || '').trim();
+  if (/^https?:\/\//i.test(t)) { e.preventDefault(); addUrl(t) }
+};
+upt.onkeydown = e => { if (e.key === 'Enter' && upt.value.trim()) addUrl(upt.value) };
+$('#upg').onclick = () => upt.value.trim() ? addUrl(upt.value) : upt.focus();
 
 /* ---- Ẩn: giữ logo 3 giây để mở trang xem với ảnh demo ---- */
 (() => {

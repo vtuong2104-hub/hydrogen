@@ -19,12 +19,18 @@ async function handleUpload(request, env) {
   try { form = await request.formData(); } catch { return fail('Dữ liệu gửi lên không hợp lệ', 400); }
 
   const file = form.get('image');
-  if (!file || typeof file === 'string') return fail('Không tìm thấy ảnh', 400);
-  if (!file.type.startsWith('image/')) return fail('File không phải ảnh', 400);
-  if (file.size > MAX_SIZE) return fail('Ảnh vượt quá 32 MB', 413);
-
   const out = new FormData();
-  out.append('image', file, file.name || 'image');
+  if (typeof file === 'string') {
+    // Dán link ảnh: gửi nguyên link cho imgbb tự tải về
+    let u; try { u = new URL(file); } catch {}
+    if (!u || !/^https?:$/.test(u.protocol) || file.length > 2048) return fail('Link ảnh không hợp lệ', 400);
+    out.append('image', u.href);
+  } else {
+    if (!file) return fail('Không tìm thấy ảnh', 400);
+    if (!file.type.startsWith('image/')) return fail('File không phải ảnh', 400);
+    if (file.size > MAX_SIZE) return fail('Ảnh vượt quá 32 MB', 413);
+    out.append('image', file, file.name || 'image');
+  }
   out.append('name', 'i'); // tên ngắn để link xem gọn: ID + đuôi file
 
   const exp = parseInt(form.get('expiration'), 10);
